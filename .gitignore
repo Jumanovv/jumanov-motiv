@@ -6,3 +6,6 @@ desktop.ini
 .vscode/
 .idea/
 __pycache__/
+
+.vercel
+.env*
