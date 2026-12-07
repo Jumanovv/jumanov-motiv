@@ -412,12 +412,22 @@ function releaseAudio() {
   }
 }
 
+/** Eski audio elementni butunlay yangisi bilan almashtirish.
+    Bitta elementni qayta-qayta ishlatganda sekin internetda brauzer yangi
+    faylni yuklamay "qotib" qolishi mumkin — yangi element bunday holatga tushmaydi. */
+function freshAudio() {
+  const a = document.createElement("audio");
+  a.id = "audio";
+  a.preload = "auto";
+  audio().replaceWith(a);
+  bindAudioEvents(a);
+  return a;
+}
+
 function startAudio(url) {
   releaseAudio();
-  const a = audio();
+  const a = freshAudio();
   a.src = url;
-  a.preload = "auto";
-  a.load();
   setLoading(true);
   a.play().catch(() => { /* brauzer avtoijroni bloklasa — foydalanuvchi ▶ bosadi */ });
   startWatchdog();
@@ -431,12 +441,12 @@ function stopWatchdog() {
 /** Har soniyada tekshiramiz: ijro etilyaptimi yoki "qotib" qoldimi */
 function startWatchdog() {
   stopWatchdog();
-  const a = audio();
   watchStage = 0;
-  lastTime = a.currentTime;
+  lastTime = audio().currentTime;
   lastProgressAt = Date.now();
   watchTimer = setInterval(() => {
     if (currentType !== "audio") return stopWatchdog();
+    const a = audio(); // qayta urinishda element almashadi
     const now = Date.now();
     // Pauzada yoki siljish bo'lsa — hammasi joyida
     if (a.paused || (a.currentTime !== lastTime && a.readyState >= 3)) {
@@ -470,14 +480,13 @@ function retryAudio() {
   a.pause();
   a.removeAttribute("src");
   a.load();
-  a.src = url;
-  a.preload = "auto";
-  a.load();
+  const b = freshAudio();
+  b.src = url;
   if (at > 0) {
-    a.addEventListener("loadedmetadata", () => { if (token === audioToken) a.currentTime = at; }, { once: true });
+    b.addEventListener("loadedmetadata", () => { if (token === audioToken) b.currentTime = at; }, { once: true });
   }
   setLoading(true);
-  a.play().catch(() => {});
+  b.play().catch(() => {});
 }
 
 function togglePlay() {
@@ -515,41 +524,48 @@ function updateMediaSession(song) {
   navigator.mediaSession.metadata = new MediaMetadata({ title: song.title, artist: song.artist, album: DATA.name });
 }
 
-function initPlayer() {
-  const a = audio();
-  const seek = $("#seek");
+/** Audio element hodisalarini interfeysga ulash (har yangi element uchun) */
+function bindAudioEvents(a) {
   const player = $("#player");
+  // Faqat joriy element hodisalari hisobga olinadi — eskisiniki e'tiborsiz
+  const on = (type, fn) => a.addEventListener(type, (e) => { if (a === audio()) fn(e); });
+
+  on("play", () => player.classList.add("is-playing"));
+  on("pause", () => { player.classList.remove("is-playing"); setLoading(false); });
+
+  // Yuklanish holati: "Yuklanmoqda…" va aylanuvchi belgi
+  on("loadstart", () => { if (!a.paused) setLoading(true); });
+  on("waiting", () => { if (!a.paused) setLoading(true); });
+  on("stalled", () => { if (!a.paused && a.readyState < 3) setLoading(true); });
+  on("playing", () => setLoading(false));
+  on("canplay", () => { if (a.paused) setLoading(false); });
+  on("ended", () => playNext(1));
+  on("loadedmetadata", () => ($("#timeDur").textContent = formatTime(a.duration)));
+  on("timeupdate", () => {
+    $("#timeCur").textContent = formatTime(a.currentTime);
+    if (a.duration) $("#seek").value = (a.currentTime / a.duration) * 100;
+  });
+  on("error", () => {
+    if (!a.getAttribute("src")) return; // manzilni o'zimiz olib tashlaganmiz — xato emas
+    stopWatchdog();
+    setLoading(false);
+    if (currentType === "audio") showToast("⚠️ MP3 fayl topilmadi: " + DATA.songs[currentSong].file, 4000);
+  });
+}
+
+function initPlayer() {
+  const seek = $("#seek");
 
   $("#playerPrev").addEventListener("click", () => playNext(-1));
   $("#playerNext").addEventListener("click", () => playNext(1));
   $("#playerClose").addEventListener("click", closePlayer);
   $("#playerPlay").addEventListener("click", togglePlay);
 
-  // Audio holatini interfeysga ko'chirish
-  a.addEventListener("play", () => player.classList.add("is-playing"));
-  a.addEventListener("pause", () => { player.classList.remove("is-playing"); setLoading(false); });
-
-  // Yuklanish holati: "Yuklanmoqda…" va aylanuvchi belgi
-  a.addEventListener("loadstart", () => { if (!a.paused) setLoading(true); });
-  a.addEventListener("waiting", () => { if (!a.paused) setLoading(true); });
-  a.addEventListener("stalled", () => { if (!a.paused && a.readyState < 3) setLoading(true); });
-  a.addEventListener("playing", () => setLoading(false));
-  a.addEventListener("canplay", () => { if (a.paused) setLoading(false); });
-  a.addEventListener("ended", () => playNext(1));
-  a.addEventListener("loadedmetadata", () => ($("#timeDur").textContent = formatTime(a.duration)));
-  a.addEventListener("timeupdate", () => {
-    $("#timeCur").textContent = formatTime(a.currentTime);
-    if (a.duration) seek.value = (a.currentTime / a.duration) * 100;
-  });
-  a.addEventListener("error", () => {
-    if (!a.getAttribute("src")) return; // manzilni o'zimiz olib tashlaganmiz — xato emas
-    stopWatchdog();
-    setLoading(false);
-    if (currentType === "audio") showToast("⚠️ MP3 fayl topilmadi: " + DATA.songs[currentSong].file, 4000);
-  });
+  bindAudioEvents(audio());
 
   // Vaqt chizig'ini surish
   seek.addEventListener("input", () => {
+    const a = audio();
     if (a.duration) a.currentTime = (seek.value / 100) * a.duration;
   });
 
