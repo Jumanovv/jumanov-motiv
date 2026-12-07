@@ -227,6 +227,7 @@ $("#saveBtn").addEventListener("click", save);
 
 // Ctrl + S — tezkor saqlash
 document.addEventListener("keydown", (e) => {
+  if (!started) return;                        // kirilmagan bo'lsa — hech narsa qilmaymiz
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
     e.preventDefault();
     save();
@@ -422,5 +423,128 @@ window.addEventListener("beforeunload", (e) => {
 /* ---------- Mavzu (saytdagi bilan bir xil) ---------- */
 document.documentElement.dataset.theme = localStorage.getItem("theme") || "dark";
 
-initGitHub();
-render();
+/* =========================================================
+   KIRISH (login + parol)
+   ---------------------------------------------------------
+   Parolning o'zi hech qayerda saqlanmaydi — faqat uning
+   PBKDF2-SHA256 xeshi (tuz bilan). Kiritilgan login:parol
+   brauzerda xuddi shu usulda xeshlanib, solishtiriladi.
+   Eslatma: bu brauzer tomonidagi "eshik". Saytni haqiqatan
+   o'zgartirish faqat GitHub token bilan mumkin, token esa
+   faqat egasining brauzerida saqlanadi.
+   ========================================================= */
+const AUTH = {
+  salt: "9ed880da16926837aa5c7f9c3b863404",
+  iterations: 200000,
+  hash: "6614896ed914de08c7a8b95a071c2b1842599af3f016750ba1de567110d9f577",
+};
+const AUTH_KEY = "adminAuth";   // sessionStorage: tab yopilsa — chiqiladi
+const LOCK_KEY = "adminLock";   // localStorage: noto'g'ri urinishlar soni va blok vaqti
+const MAX_TRIES = 5;
+const LOCK_MS = 30 * 1000;
+
+const hexToBytes = (hex) => new Uint8Array(hex.match(/../g).map((h) => parseInt(h, 16)));
+const bytesToHex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+/** login:parol dan PBKDF2-SHA256 xesh (hex) */
+async function deriveHash(login, password) {
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(`${login}:${password}`), "PBKDF2", false, ["deriveBits"]
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt: hexToBytes(AUTH.salt), iterations: AUTH.iterations }, key, 256
+  );
+  return bytesToHex(bits);
+}
+
+const SESSION_TOKEN = AUTH.hash.slice(0, 16);
+const isAuthed = () => sessionStorage.getItem(AUTH_KEY) === SESSION_TOKEN;
+
+function getLock() {
+  try { return { tries: 0, until: 0, ...JSON.parse(localStorage.getItem(LOCK_KEY)) }; }
+  catch { return { tries: 0, until: 0 }; }
+}
+const setLock = (lock) => localStorage.setItem(LOCK_KEY, JSON.stringify(lock));
+
+let started = false;
+/** Panel faqat kirilgandan keyin ishga tushadi */
+function startPanel() {
+  if (started) return;
+  started = true;
+  document.body.classList.remove("locked");
+  $("#loginScreen").hidden = true;
+  initGitHub();
+  render();
+}
+
+function initLogin() {
+  const form = $("#loginForm");
+  const msg = $("#loginError");
+  const btn = $("#loginBtn");
+  let timer;
+
+  // Bloklangan bo'lsa — forma o'chadi va teskari sanoq ko'rsatiladi
+  function checkLock() {
+    clearInterval(timer);
+    const tick = () => {
+      const left = Math.ceil((getLock().until - Date.now()) / 1000);
+      const locked = left > 0;
+      $$("input, button", form).forEach((el) => (el.disabled = locked));
+      if (locked) {
+        msg.textContent = `Juda ko'p noto'g'ri urinish. ${left} soniyadan so'ng qayta urinib ko'ring.`;
+      } else {
+        clearInterval(timer);
+        if (getLock().until) { setLock({ tries: 0, until: 0 }); msg.textContent = ""; }
+      }
+      return locked;
+    };
+    if (tick()) timer = setInterval(tick, 1000);
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (getLock().until > Date.now()) return checkLock();
+    if (!window.crypto?.subtle) {
+      msg.textContent = "Brauzer xavfsiz rejimda emas (https orqali oching).";
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = "⏳ Tekshirilmoqda…";
+    msg.textContent = "";
+    try {
+      const hash = await deriveHash($("#loginUser").value.trim(), $("#loginPass").value);
+      if (hash === AUTH.hash) {
+        setLock({ tries: 0, until: 0 });
+        sessionStorage.setItem(AUTH_KEY, SESSION_TOKEN);
+        $("#loginPass").value = "";
+        startPanel();
+        return;
+      }
+      const lock = getLock();
+      lock.tries += 1;
+      if (lock.tries >= MAX_TRIES) { lock.tries = 0; lock.until = Date.now() + LOCK_MS; }
+      setLock(lock);
+      msg.textContent = "Login yoki parol noto'g'ri";
+      $("#loginPass").value = "";
+      $("#loginPass").focus();
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Kirish";
+      checkLock();
+    }
+  });
+
+  checkLock();
+  $("#loginUser").focus();
+}
+
+/* ---------- Chiqish ---------- */
+$("#logoutBtn").addEventListener("click", () => {
+  if (dirty && !confirm("Saqlanmagan o'zgarishlar bor. Baribir chiqilsinmi?")) return;
+  setDirty(false);
+  sessionStorage.removeItem(AUTH_KEY);
+  location.reload();
+});
+
+if (isAuthed()) startPanel();
+else initLogin();
