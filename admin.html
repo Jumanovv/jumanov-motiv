@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="uz" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Admin panel</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- Saytning ranglari va tugmalari -->
+  <link rel="stylesheet" href="style.css?v=5" />
+
+  <style>
+    /* ---------- Admin panel uslublari ---------- */
+    body { min-height: 100vh; }
+
+    .admin-head {
+      position: sticky; top: 0; z-index: 50;
+      background: var(--nav-bg);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+    .admin-head .container { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .9rem 0; }
+    .admin-head h1 { font-family: var(--font-head); font-size: 1.3rem; margin-right: auto; }
+    .admin-head h1 b { color: var(--accent); }
+    .admin-head .btn { padding: .6rem 1.1rem; font-size: .9rem; }
+    .dirty-dot { display: none; width: 8px; height: 8px; border-radius: 50%; background: #ff5b5b; }
+    body.dirty .dirty-dot { display: inline-block; }
+
+    .tabs { display: flex; gap: .5rem; flex-wrap: wrap; margin: 1.75rem 0 1.25rem; }
+    .tab {
+      padding: .6rem 1.1rem; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface);
+      font-weight: 500; color: var(--muted);
+    }
+    .tab.active { color: #1a1100; background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; }
+    .tab .count { opacity: .7; font-size: .8em; margin-left: .25rem; }
+
+    .panel { display: none; padding-bottom: 4rem; }
+    .panel.active { display: block; }
+
+    .box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 1.4rem; margin-bottom: 1.25rem;
+    }
+    .box h2 { font-family: var(--font-head); font-size: 1.1rem; margin-bottom: .3rem; }
+    .hint { color: var(--muted); font-size: .88rem; margin-bottom: 1rem; }
+    .hint code { background: var(--bg-alt); padding: .1rem .35rem; border-radius: 5px; }
+
+    .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+    label.field { display: flex; flex-direction: column; gap: .35rem; font-size: .85rem; color: var(--muted); font-weight: 500; }
+    input[type="text"], input[type="url"], textarea, select {
+      width: 100%; padding: .7rem .85rem;
+      background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      font: inherit; font-size: .95rem;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255, 176, 32, .18); }
+    textarea { resize: vertical; min-height: 70px; }
+
+    /* Ro'yxat qatori (qo'shiq, kartochka, gap) */
+    .row {
+      display: grid; gap: .75rem; align-items: start;
+      padding: 1rem; margin-bottom: .75rem;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    }
+    .row-song { grid-template-columns: 36px 1fr 1fr 1.4fr 1.2fr auto; }
+    .row-card { grid-template-columns: 36px 54px 170px 1fr 2fr auto; }
+    .row-quote { grid-template-columns: 36px 3fr 1fr auto; }
+    .row-num {
+      width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+      background: var(--bg-alt); font-weight: 700; font-size: .85rem; color: var(--accent);
+      margin-top: 1.55rem;
+    }
+    .row-actions { display: flex; gap: .3rem; margin-top: 1.4rem; }
+    .mini {
+      width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
+      border: 1px solid var(--border); color: var(--muted); font-size: 1rem;
+    }
+    .mini:hover { color: var(--accent); border-color: var(--accent); }
+    .mini.del:hover { color: #ff5b5b; border-color: #ff5b5b; }
+    .icon-preview {
+      width: 54px; height: 46px; border-radius: 12px; display: grid; place-items: center; margin-top: 1.4rem;
+      background: rgba(255, 176, 32, .15); color: var(--accent);
+    }
+    .icon-preview svg { width: 24px; height: 24px; }
+
+    .badge { display: inline-block; font-size: .75rem; font-weight: 600; padding: .15rem .5rem; border-radius: 6px; margin-top: .4rem; }
+    .badge.mp3 { background: rgba(60, 200, 120, .15); color: #3cc878; }
+    .badge.yt { background: rgba(255, 60, 60, .14); color: #ff6b6b; }
+    .badge.none { background: var(--bg-alt); color: var(--muted); }
+
+    .add-btn { width: 100%; justify-content: center; border-style: dashed !important; }
+
+    @media (max-width: 900px) {
+      .row-song, .row-card, .row-quote { grid-template-columns: 1fr; }
+      .row-num, .row-actions, .icon-preview { margin-top: 0; }
+      .row-actions { justify-content: flex-end; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ---------- Yuqori panel ---------- -->
+  <header class="admin-head">
+    <div class="container">
+      <h1>⚙️ Admin <b>panel</b> <span class="dirty-dot" title="Saqlanmagan o'zgarishlar bor"></span></h1>
+      <a class="btn btn-ghost" href="index.html" target="_blank">👁 Saytni ko'rish</a>
+      <button class="btn btn-ghost" id="saveBtn" title="Faqat shu brauzerda (Ctrl+S)">💾 Saqlash</button>
+      <button class="btn btn-primary" id="publishBtn" title="Hamma uchun saytda yangilash">🚀 Saytga chiqarish</button>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- ---------- Bo'limlar ---------- -->
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-tab="general">Asosiy</button>
+      <button class="tab" data-tab="songs">Playlist <span class="count" data-count="songs"></span></button>
+      <button class="tab" data-tab="cards">Kartochkalar <span class="count" data-count="cards"></span></button>
+      <button class="tab" data-tab="quotes">Gaplar <span class="count" data-count="quotes"></span></button>
+      <button class="tab" data-tab="settings">Sozlamalar</button>
+    </nav>
+
+    <!-- ===== ASOSIY ===== -->
+    <section class="panel active" data-panel="general">
+      <div class="box">
+        <h2>Bosh qism</h2>
+        <p class="hint">Saytning eng tepasida ko'rinadigan matnlar.</p>
+        <div class="fields">
+          <label class="field">Sayt nomi (menyu va brauzer tabida) <input type="text" data-field="siteName" /></label>
+          <label class="field">Logo harfi <input type="text" data-field="logoLetter" maxlength="2" /></label>
+          <label class="field">Ism va familiya <input type="text" data-field="name" /></label>
+          <label class="field">Salomlashish (ism ustida) <input type="text" data-field="greeting" /></label>
+          <label class="field">Shior <input type="text" data-field="slogan" /></label>
+          <label class="field">Footer matni <input type="text" data-field="footer" /></label>
+        </div>
+      </div>
+
+      <div class="box">
+        <h2>Ijtimoiy tarmoqlar</h2>
+        <p class="hint">Bo'sh qoldirilgan tarmoq tugmasi saytda ko'rinmaydi.</p>
+        <div class="fields">
+          <label class="field">Instagram <input type="url" data-field="social.instagram" placeholder="https://instagram.com/..." /></label>
+          <label class="field">Telegram <input type="url" data-field="social.telegram" placeholder="https://t.me/..." /></label>
+          <label class="field">TikTok <input type="url" data-field="social.tiktok" placeholder="https://www.tiktok.com/@..." /></label>
+          <label class="field">YouTube <input type="url" data-field="social.youtube" placeholder="https://www.youtube.com/@..." /></label>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== PLAYLIST ===== -->
+    <section class="panel" data-panel="songs">
+      <div class="box">
+        <h2>Qo'shiqlar</h2>
+        <p class="hint">
+          <b>YouTube'siz ijro uchun:</b> MP3 faylni sayt papkasidagi <code>music</code> papkasiga tashlang va
+          "MP3 fayl" maydoniga nomini yozing, masalan <code>music/xato.mp3</code>.
+          MP3 bo'lmasa — YouTube havolasi orqali ijro etiladi.<br />
+          <b>Yangi MP3 ni saytga chiqarish:</b> GitHub'da repozitoriyni oching → <code>music</code> papkasi →
+          "Add file → Upload files" orqali faylni yuklang, so'ng shu yerda nomini yozib "🚀 Saytga chiqarish" ni bosing.
+        </p>
+      </div>
+      <div id="songsList"></div>
+      <button class="btn btn-ghost add-btn" data-add="songs">＋ Qo'shiq qo'shish</button>
+
+      <div class="box" style="margin-top:1.25rem">
+        <h2>Butun playlist (ixtiyoriy)</h2>
+        <p class="hint">Spotify yoki YouTube playlist havolasi — qo'shiqlar ostida katta player sifatida chiqadi.</p>
+        <input type="url" data-field="playlistUrl" placeholder="https://open.spotify.com/playlist/..." />
+      </div>
+    </section>
+
+    <!-- ===== KARTOCHKALAR ===== -->
+    <section class="panel" data-panel="cards">
+      <div id="cardsList"></div>
+      <button class="btn btn-ghost add-btn" data-add="cards">＋ Kartochka qo'shish</button>
+    </section>
+
+    <!-- ===== GAPLAR ===== -->
+    <section class="panel" data-panel="quotes">
+      <div id="quotesList"></div>
+      <button class="btn btn-ghost add-btn" data-add="quotes">＋ Gap qo'shish</button>
+    </section>
+
+    <!-- ===== SOZLAMALAR ===== -->
+    <section class="panel" data-panel="settings">
+      <div class="box">
+        <h2>🚀 GitHub orqali saytga chiqarish</h2>
+        <p class="hint" style="margin-bottom:.5rem">
+          <b>"💾 Saqlash"</b> — o'zgarishlar faqat shu brauzerda ko'rinadi (sinab ko'rish uchun).<br />
+          <b>"🚀 Saytga chiqarish"</b> — o'zgarishlar GitHub'ga yoziladi va <b>1–2 daqiqada hamma uchun</b> saytda ko'rinadi.
+        </p>
+        <p class="hint">
+          Buning uchun bir martalik <b>GitHub token</b> kerak. U faqat shu brauzerda saqlanadi —
+          admin panelni ochgan boshqa odam saytni o'zgartira olmaydi.
+          <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:var(--accent)">Token yaratish ↗</a>
+          — "Repository access" da faqat <code>jumanov-motiv</code> ni tanlang,
+          "Permissions → Contents" ni <b>Read and write</b> qiling.
+        </p>
+        <div class="fields">
+          <label class="field">GitHub akkaunt <input type="text" id="ghOwner" autocomplete="off" /></label>
+          <label class="field">Repozitoriy <input type="text" id="ghRepo" autocomplete="off" /></label>
+          <label class="field">Token <input type="password" id="ghToken" placeholder="github_pat_..." autocomplete="off" /></label>
+        </div>
+        <div style="display:flex;gap:.75rem;flex-wrap:wrap;margin-top:1rem;align-items:center">
+          <button class="btn btn-primary" id="ghSaveBtn">🔗 Ulash va tekshirish</button>
+          <button class="btn btn-ghost" id="ghForgetBtn">Tokenni o'chirish</button>
+          <span class="hint" id="ghStatus" style="margin:0"></span>
+        </div>
+      </div>
+
+      <div class="box">
+        <h2>Zaxira nusxa</h2>
+        <p class="hint">Barcha ma'lumotlarni <code>data.js</code> fayli sifatida yuklab olish.</p>
+        <button class="btn btn-ghost" id="exportBtn">⬇ data.js yuklab olish</button>
+      </div>
+
+      <div class="box">
+        <h2>Boshqa kompyuterdan davom ettirish</h2>
+        <p class="hint">Oldin yuklab olingan <code>data.js</code> faylini admin panelga qayta yuklash.</p>
+        <input type="file" id="importInput" accept=".js,.json" />
+      </div>
+
+      <div class="box">
+        <h2>Asl holatga qaytarish</h2>
+        <p class="hint">Shu brauzerda saqlangan o'zgarishlarni o'chiradi va <code>data.js</code> dagi ma'lumotlarga qaytadi.</p>
+        <button class="btn btn-ghost" id="resetBtn">↺ Qaytarish</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- data.js har safar yangidan yuklanadi (eski nusxa keshdan olinmasin) -->
+  <script>
+    ["icons.js?v=5", "data.js?t=" + Date.now(), "admin.js?v=5"].forEach(function (src) {
+      var s = document.createElement("script"); s.src = src; s.async = false; document.body.appendChild(s);
+    });
+  </script>
+</body>
+</html>

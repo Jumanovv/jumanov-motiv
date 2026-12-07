@@ -1,0 +1,8 @@
+# Tizim fayllari
+Thumbs.db
+desktop.ini
+.DS_Store
+# Muharrir sozlamalari
+.vscode/
+.idea/
+__pycache__/
