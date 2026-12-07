@@ -31,12 +31,12 @@ const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)
 
 /** Pastdan chiqadigan qisqa xabar */
 let toastTimer;
-function showToast(message) {
+function showToast(message, ms = 2400) {
   const toast = $("#toast");
   toast.textContent = message;
   toast.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove("show"), 2400);
+  toastTimer = setTimeout(() => toast.classList.remove("show"), ms);
 }
 
 /** HTML maxsus belgilarini xavfsiz qilish */
@@ -378,19 +378,118 @@ async function playSong(index) {
 
   if (src.type === "audio") {
     stopYouTube();
-    const a = audio();
-    a.src = src.src;
-    a.play().catch(() => { /* brauzer avtoijroni bloklasa — foydalanuvchi ▶ bosadi */ });
+    startAudio(src.src); // await yo'q — play() foydalanuvchi bosgan zahoti chaqirilishi shart (telefon qoidasi)
   } else {
-    audio().pause();
+    releaseAudio();
     await playYouTube(src.id, song);
   }
 }
 
+// --- MP3: sekin internetga chidamli ijro ---
+const STALL_RETRY_MS = 10000;  // shuncha vaqt siljish bo'lmasa — qayta urinamiz
+const STALL_GIVEUP_MS = 15000; // qayta urinishdan keyin ham bo'lmasa — xabar beramiz
+let watchTimer = null;
+let watchStage = 0;            // 0 — kuzatyapmiz, 1 — bir marta qayta urinildi, 2 — taslim
+let lastTime = 0;
+let lastProgressAt = 0;
+let audioToken = 0;            // qo'shiq almashsa, eski kutishlar bekor bo'ladi
+
+function setLoading(on) {
+  $("#player").classList.toggle("is-loading", on);
+}
+
+/** Avvalgi yuklanishni to'liq to'xtatish (aks holda sekin internetda yangi qo'shiq navbatda qolib ketadi) */
+function releaseAudio() {
+  const a = audio();
+  stopWatchdog();
+  audioToken++;
+  setLoading(false);
+  a.pause();
+  $("#player").classList.remove("is-playing"); // load() navbatdagi "pause" hodisasini o'chirib yuboradi
+  if (a.hasAttribute("src")) {
+    a.removeAttribute("src");
+    a.load();
+  }
+}
+
+function startAudio(url) {
+  releaseAudio();
+  const a = audio();
+  a.src = url;
+  a.preload = "auto";
+  a.load();
+  setLoading(true);
+  a.play().catch(() => { /* brauzer avtoijroni bloklasa — foydalanuvchi ▶ bosadi */ });
+  startWatchdog();
+}
+
+function stopWatchdog() {
+  clearInterval(watchTimer);
+  watchTimer = null;
+}
+
+/** Har soniyada tekshiramiz: ijro etilyaptimi yoki "qotib" qoldimi */
+function startWatchdog() {
+  stopWatchdog();
+  const a = audio();
+  watchStage = 0;
+  lastTime = a.currentTime;
+  lastProgressAt = Date.now();
+  watchTimer = setInterval(() => {
+    if (currentType !== "audio") return stopWatchdog();
+    const now = Date.now();
+    // Pauzada yoki siljish bo'lsa — hammasi joyida
+    if (a.paused || (a.currentTime !== lastTime && a.readyState >= 3)) {
+      if (a.currentTime !== lastTime) watchStage = 0;
+      lastTime = a.currentTime;
+      lastProgressAt = now;
+      return;
+    }
+    const waited = now - lastProgressAt;
+    if (watchStage === 0 && waited > STALL_RETRY_MS) {
+      watchStage = 1;
+      lastProgressAt = now;
+      retryAudio();
+    } else if (watchStage === 1 && waited > STALL_GIVEUP_MS) {
+      watchStage = 2;
+      stopWatchdog();
+      setLoading(false);
+      a.pause();
+      showToast("⚠️ Internet sekin — qo'shiq yuklanmadi, qayta bosing", 5000);
+    }
+  }, 1000);
+}
+
+/** Bir marta qayta urinish: manzilni qaytadan beramiz va o'sha joydan davom etamiz */
+function retryAudio() {
+  const a = audio();
+  const url = a.getAttribute("src");
+  if (!url) return;
+  const at = a.currentTime;
+  const token = ++audioToken;
+  a.pause();
+  a.removeAttribute("src");
+  a.load();
+  a.src = url;
+  a.preload = "auto";
+  a.load();
+  if (at > 0) {
+    a.addEventListener("loadedmetadata", () => { if (token === audioToken) a.currentTime = at; }, { once: true });
+  }
+  setLoading(true);
+  a.play().catch(() => {});
+}
+
 function togglePlay() {
   const a = audio();
-  if (a.paused) a.play().catch(() => {});
-  else a.pause();
+  if (a.paused) {
+    if (!a.getAttribute("src") && currentSong >= 0) return playSong(currentSong);
+    a.play().catch(() => {});
+    if (a.readyState < 3) setLoading(true);
+    startWatchdog(); // qayta bosilganda yana kuzatamiz
+  } else {
+    a.pause();
+  }
 }
 
 /** Keyingi (+1) yoki oldingi (-1) ijro etiladigan qo'shiq */
@@ -403,7 +502,7 @@ function playNext(step) {
 }
 
 function closePlayer() {
-  audio().pause();
+  releaseAudio();
   stopYouTube();
   currentType = null;
   $("#player").hidden = true;
@@ -428,7 +527,14 @@ function initPlayer() {
 
   // Audio holatini interfeysga ko'chirish
   a.addEventListener("play", () => player.classList.add("is-playing"));
-  a.addEventListener("pause", () => player.classList.remove("is-playing"));
+  a.addEventListener("pause", () => { player.classList.remove("is-playing"); setLoading(false); });
+
+  // Yuklanish holati: "Yuklanmoqda…" va aylanuvchi belgi
+  a.addEventListener("loadstart", () => { if (!a.paused) setLoading(true); });
+  a.addEventListener("waiting", () => { if (!a.paused) setLoading(true); });
+  a.addEventListener("stalled", () => { if (!a.paused && a.readyState < 3) setLoading(true); });
+  a.addEventListener("playing", () => setLoading(false));
+  a.addEventListener("canplay", () => { if (a.paused) setLoading(false); });
   a.addEventListener("ended", () => playNext(1));
   a.addEventListener("loadedmetadata", () => ($("#timeDur").textContent = formatTime(a.duration)));
   a.addEventListener("timeupdate", () => {
@@ -436,7 +542,10 @@ function initPlayer() {
     if (a.duration) seek.value = (a.currentTime / a.duration) * 100;
   });
   a.addEventListener("error", () => {
-    if (currentType === "audio") showToast("⚠️ MP3 fayl topilmadi: " + DATA.songs[currentSong].file);
+    if (!a.getAttribute("src")) return; // manzilni o'zimiz olib tashlaganmiz — xato emas
+    stopWatchdog();
+    setLoading(false);
+    if (currentType === "audio") showToast("⚠️ MP3 fayl topilmadi: " + DATA.songs[currentSong].file, 4000);
   });
 
   // Vaqt chizig'ini surish

@@ -419,6 +419,20 @@ svg { flex-shrink: 0; }
 .player .i-pause, .player.is-playing .i-play { display: none; }
 .player.is-playing .i-pause { display: block; }
 
+/* Yuklanish holati: tugmada aylanuvchi halqa, nom ostida "Yuklanmoqda…" */
+.player .i-spin {
+  display: none; width: 18px; height: 18px; border-radius: 50%;
+  border: 2.5px solid rgba(26, 17, 0, .25); border-top-color: #1a1100;
+  animation: spin .8s linear infinite;
+}
+.player.is-loading .i-play, .player.is-loading .i-pause { display: none; }
+.player.is-loading .i-spin { display: block; }
+.player-status { display: none; color: var(--accent); font-size: .82rem; font-weight: 500; }
+.player.is-loading .player-artist { display: none; }
+.player.is-loading .player-status { display: block; animation: softPulse 1.4s ease-in-out infinite; }
+@keyframes softPulse { 50% { opacity: .45; } }
+.player.is-loading .player-cover { animation-play-state: paused; }
+
 /* Aylanib turuvchi "plastinka" */
 .player-cover {
   width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
