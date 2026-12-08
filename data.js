@@ -1,9 +1,9 @@
 /* =========================================================
    SAYT MA'LUMOTLARI — admin paneldan yangilangan
-   Sana: 08/12/2026, 12:40:47
+   Sana: 08/12/2026, 13:26:01
    ========================================================= */
 window.SITE_DATA = {
-  "version": "2026-12-08T07:40:46",
+  "version": "2026-12-08T08:26:00",
   "siteName": "Jumanov",
   "logoLetter": "J",
   "name": "Fozil Jumanov",
@@ -313,6 +313,10 @@ window.SITE_DATA = {
     {
       "text": "Qiyin yo'llar ko'pincha go'zal manzillarga olib boradi.",
       "author": "Noma'lum muallif"
+    },
+    {
+      "text": "5 minut uxliman deb 10 minut uxlab qobman endi ozimga ozim savol berdim nimaga uxlab qolding",
+      "author": "@Kamron_shokh"
     }
   ]
 };
