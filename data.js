@@ -1,20 +1,19 @@
 /* =========================================================
-   SAYT MA'LUMOTLARI
-   Bu faylni qo'lda tahrirlashingiz yoki admin paneldan
-   (admin.html) "data.js ni yuklab olish" orqali yangilashingiz mumkin.
+   SAYT MA'LUMOTLARI — admin paneldan yangilangan
+   Sana: 08/12/2026, 10:13:15
    ========================================================= */
 window.SITE_DATA = {
-  "version": "2026-12-07T21:30",
+  "version": "2026-12-08T05:13:14",
   "siteName": "Jumanov Motiv",
   "logoLetter": "J",
-  "name": "Ism Familiya",
+  "name": "Fozil Jumanov",
   "greeting": "Salom, men",
   "slogan": "Har kun — yangi imkoniyat",
   "footer": "Hech qachon taslim bo'lma!",
   "playlistUrl": "",
   "social": {
-    "instagram": "https://instagram.com/",
-    "telegram": "https://t.me/",
+    "instagram": "https://instagram.com/Jumanovvv_1",
+    "telegram": "https://t.me/Jumanov_cs",
     "tiktok": "https://www.tiktok.com/",
     "youtube": "https://www.youtube.com/"
   },
