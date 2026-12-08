@@ -1,10 +1,10 @@
 /* =========================================================
    SAYT MA'LUMOTLARI — admin paneldan yangilangan
-   Sana: 08/12/2026, 10:13:15
+   Sana: 08/12/2026, 12:40:47
    ========================================================= */
 window.SITE_DATA = {
-  "version": "2026-12-08T05:13:14",
-  "siteName": "Jumanov Motiv",
+  "version": "2026-12-08T07:40:46",
+  "siteName": "Jumanov",
   "logoLetter": "J",
   "name": "Fozil Jumanov",
   "greeting": "Salom, men",
