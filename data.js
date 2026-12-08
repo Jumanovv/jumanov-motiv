@@ -1,9 +1,9 @@
 /* =========================================================
    SAYT MA'LUMOTLARI — admin paneldan yangilangan
-   Sana: 08/12/2026, 13:26:01
+   Sana: 08/12/2026, 14:10:57
    ========================================================= */
 window.SITE_DATA = {
-  "version": "2026-12-08T08:26:00",
+  "version": "2026-12-08T09:10:56",
   "siteName": "Jumanov",
   "logoLetter": "J",
   "name": "Fozil Jumanov",
@@ -317,6 +317,10 @@ window.SITE_DATA = {
     {
       "text": "5 minut uxliman deb 10 minut uxlab qobman endi ozimga ozim savol berdim nimaga uxlab qolding",
       "author": "@Kamron_shokh"
+    },
+    {
+      "text": "Uzinga ishonmagan vaqtingam ishon",
+      "author": "@mir_faridee"
     }
   ]
 };
